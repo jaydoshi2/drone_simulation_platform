@@ -1,0 +1,42 @@
+
+material RoboCup/Grass
+{
+  technique glsl
+  {
+    pass
+    {
+      vertex_program_ref ign_stippled_vertex
+      fragment_program_ref ign_default_fragment
+
+      texture_unit diffuse
+      {
+        texture field.png
+        filtering trilinear
+        tex_coord_set 0
+      }
+
+      texture_unit normal
+      {
+        texture lines.png
+        filtering trilinear
+        tex_coord_set 0
+      }
+    }
+  }
+}
+
+material RoboCup/FieldBorder
+{
+  technique glsl
+  {
+    pass
+    {
+      ambient 0.2578 0.4023 0.1836 1.0
+      diffuse 0.2578 0.4023 0.1836 1.0
+      specular 0.1 0.1 0.1 1.0
+
+      vertex_program_ref ign_vertex
+      fragment_program_ref ign_fragment
+    }
+  }
+}

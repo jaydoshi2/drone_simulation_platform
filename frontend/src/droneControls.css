@@ -1,0 +1,223 @@
+.drone-controls {
+  background: white;
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.drone-controls.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.drone-controls h3 {
+  margin-top: 0;
+  color: #667eea;
+  border-bottom: 2px solid #667eea;
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+}
+
+.control-status {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.status-indicator {
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-weight: bold;
+  font-size: 16px;
+  transition: all 0.3s;
+}
+
+.status-indicator.armed {
+  background: #4caf50;
+  color: white;
+  animation: pulse 2s infinite;
+}
+
+.status-indicator.disarmed {
+  background: #f44336;
+  color: white;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.control-section {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f8f8;
+  border-radius: 10px;
+}
+
+.control-section.emergency {
+  background: #ffebee;
+}
+
+.control-section h4 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  color: #333;
+  font-size: 14px;
+}
+
+.button-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.control-btn {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s;
+  min-width: 100px;
+}
+
+.control-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+.control-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.arm-btn {
+  background: #4caf50;
+  color: white;
+}
+
+.disarm-btn {
+  background: #f44336;
+  color: white;
+}
+
+.takeoff-btn {
+  background: #2196f3;
+  color: white;
+}
+
+.land-btn {
+  background: #ff9800;
+  color: white;
+}
+
+.rtl-btn {
+  background: #9c27b0;
+  color: white;
+}
+
+.flight-params {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.flight-params label {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #666;
+  font-weight: 600;
+}
+
+.flight-params input {
+  margin-top: 5px;
+  padding: 8px;
+  border: 2px solid #ddd;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.movement-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 15px;
+  align-items: center;
+}
+
+.directional-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+}
+
+.horizontal-row {
+  display: flex;
+  gap: 5px;
+}
+
+.move-btn {
+  background: #667eea;
+  color: white;
+  padding: 15px;
+  min-width: 60px;
+}
+
+.stop-btn {
+  background: #ff5722;
+  color: white;
+  padding: 15px;
+  min-width: 60px;
+}
+
+.vertical-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vertical-controls .move-btn {
+  min-width: 80px;
+}
+
+.yaw-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yaw-btn {
+  background: #00bcd4;
+  color: white;
+  min-width: 80px;
+}
+
+.emergency-btn {
+  width: 100%;
+  background: #d32f2f;
+  color: white;
+  padding: 15px;
+  font-size: 16px;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 50%, 100% { opacity: 1; }
+  25%, 75% { opacity: 0.7; }
+}
+
+@media (max-width: 768px) {
+  .movement-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .flight-params {
+    flex-direction: column;
+  }
+}

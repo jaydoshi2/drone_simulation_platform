@@ -1,0 +1,4 @@
+# Docker build stage (copied from host PX4 build, large)
+docker/session/stage/
+.env
+__pycache__/

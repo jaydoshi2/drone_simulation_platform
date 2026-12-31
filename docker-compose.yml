@@ -1,0 +1,57 @@
+# Drone simulation platform – containerised, one isolated simulation per user.
+#
+#   browser ──► frontend (nginx :3000) ──/api──► gateway ──► dronesim-sess-<id>  (Gazebo+PX4+ROS+backend)
+#                                                        └──► dronesim-sess-<id>  ...
+#
+# Use ./scripts/platform.sh (or `make`) rather than calling compose directly:
+# it stages the PX4 runtime and builds the session image first.
+
+name: dronesim
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    image: dronesim-frontend:latest
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks: [dronesim-net]
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: docker/gateway
+    image: dronesim-gateway:latest
+    environment:
+      SESSION_IMAGE: dronesim-session:latest
+      SESSION_NETWORK: dronesim-net
+      MAX_SESSIONS: ${MAX_SESSIONS:-3}
+      SESSION_CPUS: ${SESSION_CPUS:-3}
+      SESSION_MEMORY: ${SESSION_MEMORY:-4g}
+      IDLE_TIMEOUT_S: ${IDLE_TIMEOUT_S:-1800}
+      SESSION_GPU: ${SESSION_GPU:-none}
+      SESSION_DRI_GIDS: ${SESSION_DRI_GIDS:-}
+      SESSION_LP_THREADS: ${SESSION_LP_THREADS:-}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"   # local only: for `npm run dev`
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [dronesim-net]
+    restart: unless-stopped
+
+  # Build-only: the per-user image the gateway launches on demand
+  session:
+    build:
+      context: .
+      dockerfile: docker/session/Dockerfile
+    image: dronesim-session:latest
+    profiles: ["build"]
+
+networks:
+  dronesim-net:
+    name: dronesim-net
+    driver: bridge

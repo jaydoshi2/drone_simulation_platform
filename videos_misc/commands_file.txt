@@ -1,0 +1,104 @@
+
+
+FOR USER 1 drone 1:
+
+1) THIS COMMAND WILL SOURCE ALL THE PLUGINS OF GAZEBO INSIDE THE TERMINAL (TERMINAL1)
+ source $HOME/PX4/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh
+
+2) THIS COMMAND WILL RUN GAZEBO SIMULATION IN HEADLESS MODE, IN PARTION MODE AND PARTICULAR WORLD NAME (TERMINAL 1) 
+python3 ~/PX4/PX4-Autopilot/Tools/simulation/gz/simulation-gazebo   --world lawn   --headless --gz_partition user1_px4_1 
+
+3) THIS WILL RUN PX4 AND SPAWN THE DRONE IN THE THAT PARTICULAR SIMULATION (TERMINAL 2) 
+export PX4_GZ_STANDALONE=1
+export PX4_GZ_WORLD=lawn
+export GZ_PARTITION=user1_px4_1
+export PX4_UXRCE_DDS_NS=USER1/px4_1
+export PX4_UXRCE_DDS_PORT=8888
+export MAV_SYS_ID=1
+export PX4_SYS_AUTOSTART=4001
+
+~/PX4/PX4-Autopilot/build/px4_sitl_default/bin/px4 -i 1
+
+4) THIS WILL CONNECT MxRC AGENT TO THE PX4 DRONE TO SEND THE ROS2 COMMANDS GET POSTIONS ETC FROM THE PX4  (TERMINAL 3)
+MicroXRCEAgent udp4 -p 8888
+
+
+5) FIRST WE WILL EXPORT THIS AND FIND OUT PARTICULAR SIMULAITON GAZEBO PARTITION SIMULATION AND THEN CREATE BRIDGE OF CAMERA (TERMINAL 4)    
+export GZ_PARTITION=user1_px4_1
+ros2 run ros_gz_bridge parameter_bridge /world/lawn/model/x500_1/link/follow_cam_link/sensor/camera_sensor/image@sensor_msgs/msg/Image@gz.msgs.Image
+
+
+6) 
+export GZ_PARTITION=user1_px4_1
+ros2 run rqt_image_view rqt_image_view  
+
+
+
+
+
+
+
+FOR USER 1 drone 2: 
+
+1) (Terminal 1) 
+ source $HOME/PX4/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh
+2) Terminal1 
+python3 ~/PX4/PX4-Autopilot/Tools/simulation/gz/simulation-gazebo   --world lawn   --headless --gz_partition user1_px4_2 
+
+3) 
+export PX4_GZ_STANDALONE=1
+export PX4_GZ_WORLD=lawn
+export GZ_PARTITION=user1_px4_2
+export PX4_UXRCE_DDS_NS=USER1/px4_2
+export PX4_UXRCE_DDS_PORT=8889
+export MAV_SYS_ID=2
+
+./build/px4_sitl_default/bin/px4 -i 2
+
+4) MicroXRCEAgent udp4 -p 8889
+
+
+5) export GZ_PARTITION=user1_px4_2
+ros2 run ros_gz_bridge parameter_bridge /world/lawn/model/x500_2/link/follow_cam_link/sensor/camera_sensor/image@sensor_msgs/msg/Image@gz.msgs.Image
+
+
+6) 
+export GZ_PARTITION=user1_px4_2
+ros2 run rqt_image_view rqt_image_view  
+
+
+
+
+
+
+FOR USER 2 drone 1: 
+
+1) (Terminal 1) 
+ source $HOME/PX4/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh
+2) Terminal1 
+python3 ~/PX4/PX4-Autopilot/Tools/simulation/gz/simulation-gazebo   --world lawn   --headless --gz_partition user2_px4_1
+
+3) 
+export PX4_GZ_STANDALONE=1
+export PX4_GZ_WORLD=lawn
+export GZ_PARTITION=user2_px4_1
+export PX4_UXRCE_DDS_NS=USER2/px4_1
+export PX4_UXRCE_DDS_PORT=8890
+export MAV_SYS_ID=3
+
+./build/px4_sitl_default/bin/px4 -i 3
+
+4) MicroXRCEAgent udp4 -p 8890
+
+
+5) export GZ_PARTITION=user2_px4_1
+ros2 run ros_gz_bridge parameter_bridge /world/lawn/model/x500_2/link/follow_cam_link/sensor/camera_sensor/image@sensor_msgs/msg/Image@gz.msgs.Image
+
+
+6) 
+export GZ_PARTITION=user2_px4_1
+ros2 run rqt_image_view rqt_image_view  
+
+
+
+

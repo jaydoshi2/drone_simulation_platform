@@ -150,6 +150,28 @@ async def connect_drone():
     
     return drone
 
+_reconnect_lock = asyncio.Lock()
+
+def _mavsdk_server_alive(drone: Optional[System]) -> bool:
+    proc = getattr(drone, "_server_process", None) if drone else None
+    return proc is not None and proc.poll() is None
+
+async def ensure_drone() -> System:
+    """Return a working MAVSDK System, restarting mavsdk_server if it has died.
+
+    The Python API talks gRPC to a mavsdk_server child process; if that process
+    exits, every action fails with 'failed to connect ... :50051'.
+    """
+    async with _reconnect_lock:
+        if _mavsdk_server_alive(state.drone):
+            return state.drone
+        proc = getattr(state.drone, "_server_process", None)
+        log.error(f"mavsdk_server is not running (exit code "
+                  f"{proc.poll() if proc else 'n/a'}) - reconnecting MAVSDK")
+        state.offboard_active = False
+        state.drone = await connect_drone()
+        return state.drone
+
 async def wait_armable(drone: System):
     """Wait until drone is ready to arm"""
     async for health in drone.telemetry.health():
@@ -585,8 +607,9 @@ async def handle_arm_takeoff(ws, alt: float):
             "alt": alt
         }))
         
-        await wait_armable(state.drone)
-        await arm_and_takeoff(state.drone, alt)
+        drone = await ensure_drone()
+        await wait_armable(drone)
+        await arm_and_takeoff(drone, alt)
         
         await ws.send(json.dumps({
             "status": "armed_takeoff_complete",
@@ -603,7 +626,7 @@ async def handle_land(ws):
     """Handle land request"""
     try:
         await ws.send(json.dumps({"status": "land_started"}))
-        await land_and_disarm(state.drone)
+        await land_and_disarm(await ensure_drone())
         await ws.send(json.dumps({"status": "landed"}))
     except Exception as e:
         log.exception("Land failed")
@@ -633,7 +656,7 @@ async def handle_start_pid(ws, data):
                 params[k] = float(v)
         
         # Apply parameters
-        await apply_params(state.drone, params)
+        await apply_params(await ensure_drone(), params)
         
         # Wait for armable
         await wait_armable(state.drone)

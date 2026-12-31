@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
 import * as THREE from 'three'
+import { wsUrl } from './session'
 
 /* ==============================
    DRONE TRAJECTORY
@@ -156,7 +157,7 @@ export default function Plot3DPage() {
      TELEMETRY WEBSOCKET
   ================================ */
   useEffect(() => {
-    const ws = new WebSocket('ws://localhost:9001')
+    const ws = new WebSocket(wsUrl('telemetry'))
 
     ws.onopen = () => {
       console.log('✓ Telemetry WebSocket connected')

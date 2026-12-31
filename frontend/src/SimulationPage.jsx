@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
 import * as THREE from 'three'
 import './simulation.css'
+import { wsUrl, apiFetch, endSession } from './session'
 
 /* ==============================
    DRONE TRAJECTORY
@@ -202,7 +203,7 @@ export default function SimulationPage() {
 
   // Progress WS
   useEffect(() => {
-    const ws = new WebSocket('ws://localhost:8000/ws/progress')
+    const ws = new WebSocket(wsUrl('api', '/ws/progress'))
     ws.onopen = () => console.log('✓ Progress WebSocket connected')
     ws.onmessage = (e) => {
       const data = JSON.parse(e.data)
@@ -220,7 +221,7 @@ export default function SimulationPage() {
   // Telemetry WS
   useEffect(() => {
     if (!isReady) return
-    const ws = new WebSocket('ws://localhost:9001')
+    const ws = new WebSocket(wsUrl('telemetry'))
     ws.onopen = () => {
       console.log('✓ Telemetry WebSocket connected')
       setConnected(true)
@@ -269,7 +270,7 @@ export default function SimulationPage() {
   // Offboard Result WS
   useEffect(() => {
     if (!isReady) return
-    const ws = new WebSocket('ws://localhost:8000/ws/offboard_result')
+    const ws = new WebSocket(wsUrl('api', '/ws/offboard_result'))
     ws.onopen = () => console.log('✓ Offboard Result WebSocket connected')
     ws.onmessage = (e) => {
       try {
@@ -291,7 +292,7 @@ export default function SimulationPage() {
   ================================ */
   useEffect(() => {
 const connectManualWS = () => {
-  manualWsRef.current = new WebSocket("ws://localhost:8765")
+  manualWsRef.current = new WebSocket(wsUrl('control'))
 
   manualWsRef.current.onopen = () => {
     console.log("✅ Manual control WebSocket connected")
@@ -395,7 +396,8 @@ connectManualWS()
         }))
       }
       
-      await fetch('http://localhost:8000/stop_model', { method: 'POST' })
+      await apiFetch('/stop_model', { method: 'POST' })
+      await endSession()
       window.location.href = '/'
     } catch (err) {
       console.error('Failed to stop simulation:', err)
@@ -443,7 +445,7 @@ connectManualWS()
         pid: Object.fromEntries(Object.entries(pid).map(([k, v]) => [k, Number(v)]))
       }
 
-      const res = await fetch('http://localhost:8000/start_offboard', {
+      const res = await apiFetch('/start_offboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

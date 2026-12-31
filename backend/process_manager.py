@@ -15,6 +15,26 @@ simulation_status = {
 }
 
 HOME = os.environ.get("HOME", "~")
+
+# ---------------------------------------------------------------------------
+# Paths / identity – overridable via env so the same code runs on the host
+# and inside a per-user session container (see docker/session/Dockerfile).
+# ---------------------------------------------------------------------------
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+PX4_DIR = os.environ.get("PX4_DIR", f"{HOME}/PX4/PX4-Autopilot")
+PX4_BUILD_DIR = os.environ.get("PX4_BUILD_DIR", f"{PX4_DIR}/build/px4_sitl_default")
+PX4_GZ_LAUNCHER = os.environ.get("PX4_GZ_LAUNCHER", f"{PX4_DIR}/Tools/simulation/gz/simulation-gazebo")
+GZ_MODEL_STORE = os.environ.get("GZ_MODEL_STORE", f"{HOME}/.simulation-gazebo")
+ROS_SETUP = os.environ.get("ROS_SETUP", "/opt/ros/humble/setup.bash")
+ROS_WS_SETUP = os.environ.get("ROS_WS_SETUP", f"{HOME}/ros2_ws/install/setup.bash")
+GZ_PARTITION = os.environ.get("GZ_PARTITION", "user1_px4_1")
+SIM_WORLD = os.environ.get("SIM_WORLD", "lawn")
+VERBOSE_LOGS = os.environ.get("SIM_VERBOSE_LOGS", "1") != "0"
+# With ROS_LOCALHOST_ONLY=1 the ROS nodes only talk over loopback, so the XRCE agent's
+# DDS participant must be localhost-only too (PX4 UXRCE_DDS_PTCFG=1), otherwise the
+# /fmu/out/* publishers are never discovered and telemetry stays empty.
+UXRCE_PTCFG = "1" if os.environ.get("ROS_LOCALHOST_ONLY") == "1" else "0"
+
 executor = ThreadPoolExecutor(max_workers=1)
 
 def get_simulation_status():
@@ -29,10 +49,11 @@ def stream_logs(name, process, started_keywords=None, progress_callback=None, st
         nonlocal started
         for line in iter(pipe.readline, b''):
             text = line.decode(errors="ignore").rstrip()
-            
-            # Only print important messages
-            if started_keywords and any(kw in text for kw in started_keywords):
-                print(f"[{name}] {text}")
+
+            # SIM_VERBOSE_LOGS=1 (default): forward every line so `docker logs` shows
+            # PX4 / XRCE / ROS / MAVSDK output. Set to 0 to print startup markers only.
+            if text and (VERBOSE_LOGS or (started_keywords and any(kw in text for kw in started_keywords))):
+                print(f"[{name}] {text}", flush=True)
             
             if started_keywords and not started:
                 for kw in started_keywords:
@@ -75,9 +96,9 @@ async def start_simulation(progress_callback):
         print("\n🚀 STARTING GAZEBO")
         
         gazebo_cmd = f"""
-        source {HOME}/PX4/PX4-Autopilot/build/px4_sitl_default/rootfs/gz_env.sh
-        python3 {HOME}/PX4/PX4-Autopilot/Tools/simulation/gz/simulation-gazebo \
-        --world lawn --headless --gz_partition user1_px4_1
+        source {PX4_BUILD_DIR}/rootfs/gz_env.sh
+        python3 {PX4_GZ_LAUNCHER} \
+        --world {SIM_WORLD} --headless --gz_partition {GZ_PARTITION} --model_store {GZ_MODEL_STORE}
         """
 
         gazebo = subprocess.Popen(
@@ -97,16 +118,18 @@ async def start_simulation(progress_callback):
         
         px4_cmd = f"""
         export PX4_GZ_STANDALONE=1
-        export PX4_GZ_WORLD=lawn
-        export GZ_PARTITION=user1_px4_1
+        export PX4_GZ_WORLD={SIM_WORLD}
+        export GZ_PARTITION={GZ_PARTITION}
         export PX4_UXRCE_DDS_NS=USER1/PX4_1
         export PX4_UXRCE_DDS_PORT=8888
+        export PX4_PARAM_UXRCE_DDS_PTCFG={UXRCE_PTCFG}
         export MAV_SYS_ID=1
         export PX4_SYS_AUTOSTART=4001
         export PX4_INSTANCE=1
         export PX4_GZ_MODEL_POSE="0,0,0,0,0,0"
 
-        {HOME}/PX4/PX4-Autopilot/build/px4_sitl_default/bin/px4 -i 1
+        cd {PX4_BUILD_DIR}/rootfs
+        {PX4_BUILD_DIR}/bin/px4 -d -i 1 {PX4_BUILD_DIR}/etc
         """
 
         px4 = subprocess.Popen(
@@ -139,10 +162,11 @@ async def start_simulation(progress_callback):
         await progress_callback("Camera Bridge", 52, "Starting camera bridge...")
         print("\n🚀 STARTING CAMERA BRIDGE")
         
-        bridge_cmd = """
-        export GZ_PARTITION=user1_px4_1
+        bridge_cmd = f"""
+        source {ROS_SETUP}
+        export GZ_PARTITION={GZ_PARTITION}
         ros2 run ros_gz_bridge parameter_bridge \
-        /world/lawn/model/x500_1/link/follow_cam_link/sensor/camera_sensor/image@sensor_msgs/msg/Image@gz.msgs.Image
+        /world/{SIM_WORLD}/model/x500_1/link/follow_cam_link/sensor/camera_sensor/image@sensor_msgs/msg/Image@gz.msgs.Image
         """
 
         bridge = subprocess.Popen(
@@ -160,11 +184,11 @@ async def start_simulation(progress_callback):
         await progress_callback("Telemetry Node", 65, "Starting telemetry server...")
         print("\n🚀 STARTING ROS TELEMETRY NODE")
         
-        ros_node_path = f"{HOME}/Desktop/drone_simulation_platform/backend/ros_node.py"
+        ros_node_path = os.path.join(BACKEND_DIR, "ros_node.py")
         ros_cmd = f"""
-        source /opt/ros/humble/setup.bash
-        source {HOME}/ros2_ws/install/setup.bash
-        export GZ_PARTITION=user1_px4_1
+        source {ROS_SETUP}
+        source {ROS_WS_SETUP}
+        export GZ_PARTITION={GZ_PARTITION}
         python3 {ros_node_path}
         """
 
@@ -184,11 +208,11 @@ async def start_simulation(progress_callback):
         print("\n🚀 STARTING UNIFIED CONTROL SERVER")
         
         # Path to the unified control server
-        unified_server_path = f"{HOME}/Desktop/drone_simulation_platform/backend/unified_control_server.py"
+        unified_server_path = os.path.join(BACKEND_DIR, "unified_control_server.py")
         
         unified_cmd = f"""
-        source /opt/ros/humble/setup.bash
-        source {HOME}/ros2_ws/install/setup.bash
+        source {ROS_SETUP}
+        source {ROS_WS_SETUP}
         python3 {unified_server_path}
         """
         
@@ -237,6 +261,20 @@ def stop_simulation():
             print(f"✓ Killed process group {p.pid}")
         except Exception as e:
             print(f"⚠ Could not kill process {p.pid}: {e}")
+
+    # Some children ignore SIGTERM (rclpy swallows it while the websocket loop in
+    # ros_node.py keeps running), which leaves ports 9001/8765 busy for the next start.
+    if processes:
+        time.sleep(3)
+    for p in processes:
+        p.poll()  # reap an exited group leader so only real leftovers match
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+            print(f"✓ Force-killed leftover process group {p.pid}")
+        except ProcessLookupError:
+            pass
+        except Exception as e:
+            print(f"⚠ Could not force-kill process group {p.pid}: {e}")
 
     processes = []
     simulation_status = {"running": False, "stage": "idle", "progress": 0}

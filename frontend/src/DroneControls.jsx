@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import './droneControls.css'
+import { apiFetch } from './session'
 
 export default function DroneControls({ connected, status }) {
   const [controlMode, setControlMode] = useState('position') // 'position' or 'velocity'
@@ -10,7 +11,7 @@ export default function DroneControls({ connected, status }) {
 
   const sendCommand = async (command, params = {}) => {
     try {
-      const response = await fetch('http://localhost:8000/drone_command', {
+      const response = await apiFetch('/drone_command', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ command, ...params })

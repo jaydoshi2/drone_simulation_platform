@@ -1,0 +1,11 @@
+.git
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend/dist
+videos_misc
+*.csv
+*.ipynb
+**/.env
+**/.env.*
+!docker/session/stage

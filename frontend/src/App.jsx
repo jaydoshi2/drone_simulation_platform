@@ -1,13 +1,15 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import './index.css'
+import { ensureSession, apiFetch } from './session'
 
 export default function App() {
   const navigate = useNavigate()
 
   const startSimulation = async () => {
     try {
-      const res = await fetch('http://localhost:8000/create_model', { method: 'POST' })
+      await ensureSession()
+      const res = await apiFetch('/create_model', { method: 'POST' })
       const data = await res.json()
       
       if (data.status === 'starting' || data.status === 'already running') {
@@ -16,7 +18,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Failed to start simulation:', err)
-      alert('Failed to start simulation. Is the backend running?')
+      alert(`Failed to start simulation: ${err.message}`)
     }
   }
 
@@ -34,7 +36,7 @@ export default function App() {
       </section>
 
       <footer>
-        <small>Backend: http://localhost:8000 | Telemetry: ws://localhost:9001</small>
+        <small>Each user gets an isolated simulation container</small>
       </footer>
     </div>
   )

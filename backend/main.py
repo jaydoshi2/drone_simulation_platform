@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from process_manager import start_simulation, stop_simulation, get_simulation_status
 import asyncio
 import json
+import os
 import websockets
 from typing import Dict, Any
 
@@ -13,7 +14,9 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=os.environ.get(
+        "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+    ).split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -82,11 +85,19 @@ def status():
 async def progress_websocket(websocket: WebSocket):
     await websocket.accept()
     progress_clients.add(websocket)
+    # Late joiners (page reload, reconnect through the gateway) get the current state at once
+    current = get_simulation_status()
+    if current.get("running"):
+        await websocket.send_json({
+            "stage": current.get("stage", ""),
+            "progress": current.get("progress", 0),
+            "message": "Simulation running" if current.get("progress") == 100 else "Starting...",
+        })
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        progress_clients.remove(websocket)
+        progress_clients.discard(websocket)
 
 
 # ============================================================================

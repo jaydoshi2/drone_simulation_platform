@@ -126,6 +126,37 @@ Data Flow Summary:
 - `SimulationPage.jsx` — main display and layout for simulation telemetry, camera, and controls.
 - `DroneControls.jsx` — control panel used to send mission commands to the backend (takeoff, land, load CSV, start trajectory).
 
+## Containerised multi-user deployment (Docker)
+
+Every user gets their **own isolated simulation container** (Gazebo + PX4 SITL + Micro XRCE agent + ROS 2 nodes + backend API), created on demand and removed when they stop or go idle.
+
+```
+browser ─► frontend (nginx, :3000) ─/api─► gateway ─► dronesim-sess-<id>   (one per user)
+                                                   └► dronesim-sess-<id>   ...
+```
+
+- **frontend** (`docker/frontend`) – built React app; proxies `/api` (HTTP + WebSocket) to the gateway.
+- **gateway** (`docker/gateway/app.py`) – creates/resumes/deletes session containers through the Docker API, proxies each user's HTTP and WebSocket traffic to *their* container only (per-session secret token), enforces `MAX_SESSIONS`, and reaps sessions idle for `IDLE_TIMEOUT_S`. State lives in Docker labels, so the gateway is stateless.
+- **session** (`docker/session`) – one container per user. Its own network namespace means ports 8000/9001/8765/8888/14550 never clash between users; `GZ_IP=127.0.0.1`, `ROS_LOCALHOST_ONLY=1`, a unique `GZ_PARTITION` and `ROS_DOMAIN_ID` keep Gazebo/DDS traffic private. CPU, memory and PID limits are applied per container.
+
+The session image reuses the PX4 SITL build, Gazebo models and MicroXRCEAgent already on the host (`docker/scripts/stage_px4.sh` copies them into the build context).
+
+```bash
+cp .env.example .env            # optional: MAX_SESSIONS, SESSION_CPUS, SESSION_MEMORY, IDLE_TIMEOUT_S, SESSION_GPU
+./scripts/platform.sh up        # stage PX4 runtime, build images, start  → http://localhost:3000
+./scripts/platform.sh status    # platform + per-user session containers
+./scripts/platform.sh logs
+./scripts/platform.sh down      # stop everything, including user sessions
+./scripts/platform.sh restage   # after rebuilding PX4 / changing Gazebo models
+```
+(`make up|down|status|logs|restage` does the same.)
+
+Session API (used by `frontend/src/session.js`): `POST /api/sessions`, `DELETE /api/sessions/{id}`, `GET /api/capacity`, proxied calls at `/api/s/{id}/http/<path>` and `/api/s/{id}/ws/{api|telemetry|control}/<path>`.
+
+Scaling beyond one host: the gateway only needs a Docker endpoint, so sessions can be moved to a Docker Swarm / Kubernetes pool by swapping `_create_container` for a scheduler call. Each session needs about 3 CPU cores and 3–4 GB of RAM. Gazebo uses CPU (llvmpipe) rendering unless `SESSION_GPU=dri` or `nvidia` is set; `nvidia` needs nvidia-container-toolkit.
+
+For local development without Docker, the backend still runs as before (`uvicorn main:app` in `backend/`). It falls back to the host paths, and `npm run dev` proxies `/api` to a gateway on `:8080`.
+
 ## Setup & Prerequisites
 
 Recommended environment (tested):
